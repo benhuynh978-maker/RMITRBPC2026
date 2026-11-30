@@ -9,6 +9,7 @@ Quy trình (tất cả MÔ PHỎNG, xem README.md):
   4. Kết quả: ssc-v2/ssc-road-alerts/src/mocks/city.json (dashboard nạp qua chính các hàm chuẩn hoá của nó).
 
 Chạy:  python make_dashboard_data.py [--out ../../ssc-v2/ssc-road-alerts/src/mocks/city.json] [--seed 2026]
+       python make_dashboard_data.py --small     # bộ NHỎ cho bản dashboard nhúng trong website: 2 tuyến, 6 camera (city-small.json)
 """
 from __future__ import annotations
 
@@ -26,7 +27,12 @@ sys.path.insert(0, str(HERE))
 import make_demo_data as mk  # noqa: E402
 
 DEFAULT_OUT = HERE.parents[1] / "ssc-v2" / "ssc-road-alerts" / "src" / "mocks" / "city.json"
+DEFAULT_OUT_SMALL = DEFAULT_OUT.with_name("city-small.json")
 BUILDER = HERE / "build_dashboard_state.mjs"
+# Bộ nhỏ (seed 2026): hai tuyến cùng khu Z5, cách nhau ~1,5 km, chọn vì cho thấy cả hai kết cục trong một khung hình:
+#   DEMO-R26 (cần chú ý: 3 camera, 2 cống "clean" + 1 "watch") và DEMO-R29 (bình thường: 3 camera "clear").
+SMALL_ROADS = ("DEMO-R26", "DEMO-R29")
+SMALL_SEED = 2026
 SPACING_M = 1100.0          # hai camera nối tiếp trong một tuyến cách nhau tối đa
 MAX_ROAD_M = 2000.0         # tổng độ dài một tuyến tối đa (tránh đường nối quá dài cắt ngang cả khu)
 SINGLE_HALF_LEN_M = 45.0    # camera lẻ: tuyến ngắn dọc trục đường đã dò, mỗi phía 45 m
@@ -114,6 +120,19 @@ def build_input(seed: int) -> dict:
     return {"as_of": doc["as_of"], "roads": roads, "cameras": cameras}
 
 
+def subset_payload(payload: dict, road_ids: tuple[str, ...]) -> dict:
+    """Giữ đúng các tuyến đã chọn và camera của chúng, đánh số lại (R-01.., C001..) để bộ nhỏ trông gọn. Mô phỏng từng camera giữ nguyên."""
+    roads, cameras, counter = [], [], 0
+    for ri, old_id in enumerate(road_ids, 1):
+        road = next(r for r in payload["roads"] if r["road_id"] == old_id)
+        new_id = f"DEMO-R{ri:02d}"
+        roads.append({**road, "road_id": new_id, "road_name": f"Road R-{ri:02d} (sample)"})
+        for cam in (c for c in payload["cameras"] if c["road_id"] == old_id):
+            counter += 1
+            cameras.append({**cam, "camera_id": f"DEMO-C{counter:03d}", "name": f"Drain inlet {counter:03d}", "road_id": new_id})
+    return {"as_of": payload["as_of"], "roads": roads, "cameras": cameras}
+
+
 def run_builder(payload: dict) -> dict:
     r = subprocess.run(["node", str(BUILDER)], input=json.dumps(payload), capture_output=True, text=True, timeout=300, cwd=str(HERE))
     if r.returncode != 0:
@@ -121,8 +140,12 @@ def run_builder(payload: dict) -> dict:
     return json.loads(r.stdout)
 
 
-def build(seed: int) -> dict:
+def build(seed: int, small: bool = False) -> dict:
     payload = build_input(seed)
+    if small:
+        if seed != SMALL_SEED:
+            raise SystemExit(f"--small chọn tuyến theo seed {SMALL_SEED}; đổi seed thì phải chọn lại SMALL_ROADS.")
+        payload = subset_payload(payload, SMALL_ROADS)
     api = run_builder(payload)
     return {
         "simulated": True,
@@ -138,11 +161,12 @@ def build(seed: int) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(DEFAULT_OUT))
+    ap.add_argument("--out", default=None)
     ap.add_argument("--seed", type=int, default=2026)
+    ap.add_argument("--small", action="store_true", help="bộ nhỏ (2 tuyến, 6 camera) cho dashboard nhúng trong website")
     args = ap.parse_args()
-    data = build(args.seed)
-    out = Path(args.out)
+    data = build(args.seed, small=args.small)
+    out = Path(args.out or (DEFAULT_OUT_SMALL if args.small else DEFAULT_OUT))
     out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
     out.write_text(text, encoding="utf-8", newline="\n")

@@ -153,3 +153,7 @@ Nhãn "Tỉ lệ ngập" (trường `drain_blockage_pct`) đổi thành **"Mức
 - `VITE_DEFAULT_SOURCE=demo` (lúc build) làm dashboard mở sẵn ở "Demo simulation"; không đặt thì vẫn mở "Server" như cũ.
 - Phục vụ cho giám khảo từ laptop: `research/cleansight_customer_demo/open_dashboard_demo.ps1` (build, máy chủ tĩnh 127.0.0.1:5175, Funnel cổng 10000) và `close_dashboard_demo.ps1`. Chưa chạy thử trên Windows.
 - Giới hạn của giao diện thật khi có 100 camera: biểu tượng camera chồng lên nhau ở mức thu nhỏ (dashboard chưa có gom cụm), tuyến là đường nối các camera gần nhau nên không bám theo phố.
+
+### 8. Bản nhúng trong website (`npm run build:embedded`)
+
+`vite build --mode embedded` (cấu hình ở `.env.embedded`, không có bí mật) tạo bản dashboard chạy ở `/dashboard/` của website `cleansight-site-v2` (kết quả ghi vào `cleansight-site-v2/public/dashboard`): chỉ chế độ mô phỏng (ẩn ô "Data source" và tuỳ chọn Server, có nút "← CleanSight website"), dùng bộ dữ liệu nhỏ `src/mocks/city-small.json` (2 tuyến, 6 camera; sinh bằng `research/cleansight_customer_demo/make_dashboard_data.py --small`), bản đồ nền chỉ từ `*.tile.openstreetmap.fr` và bỏ `@import` Google Fonts để hợp CSP của website. Các bản build khác (`npm run build`, `npm run dev`) không đổi; backend và AI worker không đổi.

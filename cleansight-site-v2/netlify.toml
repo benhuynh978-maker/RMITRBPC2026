@@ -5,8 +5,14 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# Same rules are in public/_redirects; this keeps them working if that file is missing.
+# /dashboard/ is a separate static page (the embedded dashboard in public/dashboard).
+[[redirects]]
+  from = "/dashboard"
+  to = "/dashboard/"
+  status = 301
+
 # Single-page app: unknown paths serve index.html (the app shows its own 404).
-# Same rule is in public/_redirects; this keeps it working if that file is missing.
 [[redirects]]
   from = "/*"
   to = "/index.html"

@@ -56,7 +56,11 @@ export default function Nav() {
 
   const links = NAV_ITEMS.map((item) => (
     <li key={item.key}>
-      {item.hash ? (
+      {item.href ? (
+        <a href={item.href} className="nav__link" onClick={close}>
+          {t(`nav.${item.key}`)}
+        </a>
+      ) : item.hash ? (
         <Link to={navTarget(item)} className="nav__link" onClick={close}>
           {t(`nav.${item.key}`)}
         </Link>

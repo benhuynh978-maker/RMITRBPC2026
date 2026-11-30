@@ -33,6 +33,7 @@ const vi = {
     tryAi: 'Thử AI',
     lab: 'Phòng thử hiệu chỉnh',
     city: 'Bản đồ demo',
+    dashboard: 'Dashboard',
     contact: 'Liên hệ',
     cta: 'Liên hệ thí điểm',
     menuOpen: 'Mở menu',

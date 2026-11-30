@@ -33,6 +33,7 @@ const en = {
     tryAi: 'Try the AI',
     lab: 'Calibration lab',
     city: 'Map demo',
+    dashboard: 'Dashboard',
     contact: 'Contact',
     cta: 'Talk about a pilot',
     menuOpen: 'Open menu',

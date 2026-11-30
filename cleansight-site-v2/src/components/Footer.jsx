@@ -24,7 +24,7 @@ export default function Footer() {
             <ul className="footer__links">
               {NAV_ITEMS.map((item) => (
                 <li key={item.key}>
-                  <Link to={navTarget(item)}>{t(`nav.${item.key}`)}</Link>
+                  {item.href ? <a href={item.href}>{t(`nav.${item.key}`)}</a> : <Link to={navTarget(item)}>{t(`nav.${item.key}`)}</Link>}
                 </li>
               ))}
             </ul>

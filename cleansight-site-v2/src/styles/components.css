@@ -172,16 +172,20 @@
   }
 }
 
-/* Seven items (Vietnamese labels are longer): tighter spacing between the burger breakpoint and 1439 px so the bar stays inside the container. */
-@media (min-width: 1240px) and (max-width: 1439px) {
+/* Eight items (Vietnamese labels are longer): compact spacing at every desktop width so the bar stays inside the container
+   (measured: fits 1240-1920 px in both languages; 10 px to spare in Vietnamese at 1240 px). */
+@media (min-width: 1240px) {
   .nav__inner {
-    gap: var(--s-3);
+    gap: 12px;
   }
   .nav__link {
-    padding-inline: 8px;
+    padding-inline: 6px;
+  }
+  .nav__list {
+    gap: 2px;
   }
   .nav__actions {
-    gap: var(--s-2);
+    gap: 8px;
   }
 }
 

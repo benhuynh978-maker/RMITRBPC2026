@@ -214,6 +214,21 @@ def main() -> int:
         again = md.run_builder(md.build_input(2026))
         check("dashboard: sinh lại cho đúng từng byte (cùng hạt giống)", json.dumps(api, sort_keys=True) == json.dumps(again, sort_keys=True))
 
+        # bộ nhỏ nhúng trong website (city-small.json)
+        small = md.build(2026, small=True)
+        committed = json.loads(md.DEFAULT_OUT_SMALL.read_text(encoding="utf-8")) if md.DEFAULT_OUT_SMALL.is_file() else None
+        check("bộ nhỏ: 2 tuyến, 6 camera, đánh số lại R01-R02 / C001-C006", [r["road_id"] for r in small["roads"]] == ["DEMO-R01", "DEMO-R02"]
+              and [c["camera_id"] for c in small["cameras"]] == [f"DEMO-C{i:03d}" for i in range(1, 7)], str([r["road_id"] for r in small["roads"]]))
+        check("bộ nhỏ: một tuyến cần chú ý và một tuyến bình thường (hai kết cục trong một khung hình)", {r["severity"] for r in small["roads"]} == {"medium", "normal"})
+        check("bộ nhỏ: có cống 'clean', 'watch', 'clear' và mọi camera có vùng rác (m²)",
+              {c["drain_state"]["state"] for c in small["cameras"]} == {"clean", "watch", "clear"} and all(c["trash_regions"] for c in small["cameras"]))
+        check("bộ nhỏ: các tuyến cách nhau dưới 3 km (vừa một khung bản đồ)",
+              max(md.haversine_m([r1["geometry"]["coordinates"][0][1], r1["geometry"]["coordinates"][0][0]], [r2["geometry"]["coordinates"][0][1], r2["geometry"]["coordinates"][0][0]])
+                  for r1 in small["roads"] for r2 in small["roads"]) < 3000)
+        check("bộ nhỏ: tên giả định, không có tên cuộc thi", all(r["road_name"].endswith("(sample)") for r in small["roads"])
+              and not __import__("re").search(r"SSC|Sustainable|Challenge|RMIT|RBPC", json.dumps(small), __import__("re").I))
+        check("bộ nhỏ: file city-small.json trong repo khớp bộ sinh lại (từng byte)", committed is not None and json.dumps(committed, sort_keys=True) == json.dumps(small, sort_keys=True))
+
     print(f"\nTổng: {PASS} đạt, {FAIL} hỏng")
     return 1 if FAIL else 0
 

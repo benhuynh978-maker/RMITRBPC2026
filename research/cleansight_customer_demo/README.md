@@ -9,6 +9,7 @@
 | Đầu ra | Dùng cho | Lệnh |
 |---|---|---|
 | `ssc-v2/ssc-road-alerts/src/mocks/city.json` | **Dashboard thật (ssc-v2), chế độ "Demo simulation"** | `python make_dashboard_data.py` |
+| `ssc-v2/ssc-road-alerts/src/mocks/city-small.json` | Dashboard **nhúng trong website** (`/dashboard/`): bộ nhỏ 2 tuyến, 6 camera (DEMO-R26 cần chú ý + DEMO-R29 bình thường của seed 2026, đánh số lại) | `python make_dashboard_data.py --small` |
 | `cleansight-site-v2/public/demo-data/city.json` | Trang `/ban-do` trên website (làm trước đó, đang giữ tạm, sẽ gỡ khi bản dashboard xong) | `python make_demo_data.py` |
 
 ## Cái gì "thật", cái gì giả
@@ -38,6 +39,7 @@ Không có trong demo: ảnh camera (không có ảnh), mưa/thời tiết (ch�
 ```bash
 python pick_sites.py                  # (một lần, cần mạng) -> camera_sites.json
 python make_dashboard_data.py         # -> ../../ssc-v2/ssc-road-alerts/src/mocks/city.json
+python make_dashboard_data.py --small # -> .../mocks/city-small.json (bộ nhỏ nhúng trong website)
 python make_demo_data.py              # -> ../../cleansight-site-v2/public/demo-data/city.json
 python -B test_demo_data.py           # kiểm thử (cần Node)
 ```

@@ -15,6 +15,7 @@ Built with React 19, Vite and React Router, plain CSS. Static site: no backend, 
 | `/ban-do` | Customer map demo: **simulated** city deployment (100 cameras, 6 zones) as a customer would see it: status per camera, priority list, litter outlines in m² on the map (nav item "Map demo"; Vietnamese and English; public) |
 | `/lab/board/` | Board lab: ArUco board calibration, then litter drawn on a map (static page in `public/lab/board/`, English only) |
 | `/lab/camera/` | Camera lab: **private**, access code required; the team's home camera sends frames that are stored on the team laptop and drawn on a map (static page in `public/lab/camera/`, English only). Not linked from any page or the nav, `noindex` |
+| `/dashboard/` | **Dashboard demo**: the real CleanSight Road Monitor dashboard (`ssc-v2/ssc-road-alerts`) built into this site as a separate static page, on a **simulated** sample of 2 roads and 6 cameras (nav item "Dashboard", English UI, banner says SIMULATION, link back to the site) |
 
 Old paths `/cong-nghe`, `/thu-nghiem` and `/lien-he` redirect to the matching section of the home page.
 
@@ -84,6 +85,22 @@ What a customer sees once cameras are installed and set up. **All data is simula
 - Page: `src/pages/CityDemo.jsx`, `src/components/city/` (`CityMap.jsx` with Leaflet, `CameraCard.jsx`), helpers in `src/lib/cityDemo.js`, styles in `src/styles/city.css`, text under `city` in `src/i18n/*.js`. Zoomed out the map shows the six zones as bubbles, zoomed in each camera as a pin (colour, shape and letter for the status), and from zoom 17 the view area, drain zone and litter outlines. Pins can also be reached from the list and the filter tiles (keyboard friendly).
 - Map tiles: OpenStreetMap France (allowed in `img-src` of `public/_headers`); Leaflet 1.9.4 is an npm dependency of the site.
 - Not shown, and the page says so: per-road alerts, rain, history, and the real-world limits (daytime only, fixed camera, flat ground, model still misses litter).
+
+## Dashboard demo (`/dashboard/`, simulated data)
+
+`public/dashboard/` holds a **prebuilt** copy of the dashboard from `ssc-v2/ssc-road-alerts` (committed, so Netlify and a manual deploy of `dist/` both serve it; the nav links to it with a normal link, not the router). It opens on the simulation only: no "Server" option, no network calls other than map tiles from `*.tile.openstreetmap.fr` (the only host the CSP in `public/_headers` allows; no Google Fonts).
+
+Data: 2 roads and 6 cameras (`ssc-v2/ssc-road-alerts/src/mocks/city-small.json`), made by the real backend aggregation code from the same seeded simulation as `/ban-do` (`research/cleansight_customer_demo/make_dashboard_data.py --small`): one road needs attention (3 cameras: 2 drains "needs cleaning", 1 "watch"), one is normal (3 cameras, drains clear); every camera has litter outlines in m². All names and figures are made up; the page says so.
+
+Rebuild after changing the dashboard or its data:
+
+```bash
+cd ../ssc-v2/ssc-road-alerts
+npm ci
+npm run build:embedded      # vite --mode embedded (.env.embedded) -> ../../cleansight-site-v2/public/dashboard
+```
+
+`/dashboard` redirects to `/dashboard/` (`public/_redirects` and `netlify.toml`).
 
 ## Sample results (Try the AI)
 
