@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CleanSight · Trình diễn hệ thống</title>
+<link rel="stylesheet" href="/web/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/web/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">CS</span><div><b>CleanSight</b><small>Bản đồ rác thải đường phố bằng thị giác máy tính</small></div></div>
+  <nav class="tabs" role="tablist">
+    <button id="tab-a" class="tab on" role="tab" aria-selected="true">A · Hiệu chỉnh</button>
+    <button id="tab-b" class="tab" role="tab" aria-selected="false" disabled title="Hoàn thành bước A trước">B · Chạy hệ thống</button>
+  </nav>
+  <div class="chips">
+    <span class="chip" id="c-server">Máy chủ: …</span>
+    <span class="chip" id="c-ai">AI: …</span>
+    <span class="chip" id="c-cam">Camera: …</span>
+    <span class="chip" id="c-cal">Hiệu chỉnh: …</span>
+  </div>
+</header>
+
+<!-- ===================== BƯỚC A: HIỆU CHỈNH ===================== -->
+<main id="view-a" class="view">
+  <aside class="side">
+    <h2>Bước A · Hiệu chỉnh camera</h2>
+    <p class="hint">Hiệu chỉnh cho hệ thống biết camera đứng ở đâu và nhìn mặt đất thế nào, để đưa vùng rác trong ảnh lên đúng vị trí và tính diện tích (m²).</p>
+    <div class="seg" role="radiogroup">
+      <label><input type="radio" name="mode" value="aruco" checked> <span>Bảng ArUco<small>chính xác hơn</small></span></label>
+      <label><input type="radio" name="mode" value="assumed"> <span>Thông số giả định<small>nhanh, không cần bảng</small></span></label>
+    </div>
+
+    <section id="pane-aruco">
+      <ol class="steps">
+        <li><b>Đặt tờ bảng ArUco</b> phẳng trên mặt đất, trong khung hình camera. Đợi camera gửi ảnh tiếp theo (30 giây/lần).
+          <div class="latest"><img id="a-latest" alt="Ảnh mới nhất từ camera"><div id="a-latest-cap" class="hint">Chưa có ảnh nào từ camera.</div></div>
+        </li>
+        <li><b>Dò bảng</b> trong ảnh mới nhất.
+          <div class="row"><label>Cạnh vùng mã (mm) <input type="number" id="a-size" value="250" min="50" step="1"></label>
+            <label>Góc nhìn camera (độ) <input type="number" id="a-fov" value="66" min="20" max="160" step="1"></label></div>
+          <button id="a-detect" class="pri">Dò bảng trong ảnh mới nhất</button>
+          <div id="a-detect-res"></div>
+        </li>
+        <li><b>Đặt bảng lên bản đồ</b>: bấm đúng chỗ đặt tờ bảng, rồi chỉnh hướng cạnh trên của bảng (mũi tên xanh trong ảnh dò).
+          <div class="row"><label>Hướng cạnh trên (độ, 0 = Bắc, 90 = Đông) <input type="number" id="a-head" value="0" step="1"></label></div>
+          <div class="row nudge"><button data-rot="-10">⟲10</button><button data-rot="-1">⟲1</button><button data-rot="1">⟳1</button><button data-rot="10">⟳10</button></div>
+          <div id="a-pos" class="hint">Chưa đặt vị trí bảng.</div>
+        </li>
+        <li><button id="a-save" class="pri big" disabled>Lưu hiệu chỉnh ArUco</button></li>
+      </ol>
+    </section>
+
+    <section id="pane-assumed" hidden>
+      <div class="warn">Không dùng bảng: vị trí và diện tích chỉ là <b>ước lượng</b> theo các số bạn nhập; sai bao nhiêu tuỳ số nhập gần đúng tới đâu.</div>
+      <ol class="steps">
+        <li><b>Bấm lên bản đồ</b> chỗ đặt camera (chân cột).<div id="s-pos" class="hint">Chưa đặt vị trí camera.</div></li>
+        <li><b>Nhập thông số camera</b>
+          <div class="grid2">
+            <label>Hướng nhìn (độ, 0 = Bắc) <input type="number" id="s-head" value="0" step="1"></label>
+            <label>Độ cao camera (m) <input type="number" id="s-h" value="1.9" min="0.2" max="30" step="0.1"></label>
+            <label>Góc chúc xuống (độ) <input type="number" id="s-tilt" value="45" min="5" max="89" step="1"></label>
+            <label>Góc nhìn ống kính (độ) <input type="number" id="s-fov" value="66" min="20" max="160" step="1"></label>
+          </div>
+          <div class="row nudge"><button data-srot="-10">⟲10</button><button data-srot="-1">⟲1</button><button data-srot="1">⟳1</button><button data-srot="10">⟳10</button></div>
+          <div class="hint">Vùng xanh trên bản đồ = mặt đất camera nhìn thấy (tối đa 15 m). Chỉnh cho khớp thực tế.</div>
+        </li>
+        <li><button id="s-save" class="pri big" disabled>Lưu thông số giả định</button></li>
+      </ol>
+    </section>
+
+    <section class="calbox">
+      <h3>Hiệu chỉnh đang dùng</h3>
+      <div id="cal-sum" class="hint">Chưa hiệu chỉnh.</div>
+      <div class="row"><button id="cal-reset" class="danger" hidden>Hiệu chỉnh lại</button><button id="go-b" class="pri big" hidden>Sang Bước B ▶</button></div>
+    </section>
+  </aside>
+  <div class="mapwrap">
+    <div id="map-a" class="map"></div>
+    <div class="goto"><input id="goto" placeholder="Dán toạ độ, vd 10.7295, 106.6935"><button id="goto-btn">Đến</button></div>
+  </div>
+</main>
+
+<!-- ===================== BƯỚC B: CHẠY HỆ THỐNG ===================== -->
+<main id="view-b" class="view" hidden>
+  <section class="flowbar">
+    <div class="flowhead">
+      <div><b>Luồng xử lý</b> <span id="f-which" class="hint">Đang chờ ảnh từ camera…</span></div>
+      <div class="ctrl">
+        <label class="sw"><input type="checkbox" id="stepmode"> Chế độ từng bước</label>
+        <button id="next" class="pri" disabled>Tiếp ▶</button>
+        <div class="dd"><button id="bad-btn">Gửi ảnh lỗi ▾</button>
+          <div id="bad-menu" class="menu" hidden>
+            <button data-bad="dark">Ảnh quá tối</button><button data-bad="not_jpeg">Không phải JPEG</button>
+            <button data-bad="too_big">Ảnh lớn hơn 5 MB</button><button data-bad="no_key">Thiết bị sai khoá</button>
+          </div></div>
+        <label class="sw"><input type="checkbox" id="follow" checked> Tự hiện ảnh mới nhất</label>
+      </div>
+    </div>
+    <div id="flow" class="flow"></div>
+    <div id="step-note" class="stepnote" hidden></div>
+  </section>
+
+  <section class="work">
+    <div class="mapwrap"><div id="map-b" class="map"></div><div id="map-msg" class="mapmsg" hidden></div></div>
+    <aside class="result">
+      <div class="imgs">
+        <figure><figcaption>Ảnh gốc từ camera</figcaption><div class="ph" id="img-o-ph">Chưa có</div><img id="img-o" alt="Ảnh gốc" hidden></figure>
+        <figure><figcaption>Ảnh AI phân tích</figcaption><div class="ph" id="img-a-ph">Chưa có</div><img id="img-a" alt="Ảnh AI đã khoanh vùng rác" hidden></figure>
+      </div>
+      <div id="kpis" class="kpis"></div>
+      <div id="regions" class="regions"></div>
+    </aside>
+  </section>
+
+  <section class="bottom">
+    <div class="log"><h3>Nhật ký sự kiện</h3><ol id="log"></ol></div>
+    <div class="hist"><h3>Lịch sử ảnh</h3><div id="hist" class="histlist"></div></div>
+  </section>
+</main>
+
+<div id="lb" class="lb" hidden><img id="lb-img" alt=""><div id="lb-cap"></div><button id="lb-x">Đóng ✕</button></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="/web/vendor/leaflet/leaflet.js"></script>
+<script src="/web/app.js"></script>
+</body>
+</html>

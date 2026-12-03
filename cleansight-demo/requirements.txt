@@ -1,0 +1,7 @@
+# Python 3.10 - 3.13. Cài bằng setup.ps1 (tạo .venv trong thư mục này).
+ultralytics>=8.4.126      # YOLO26 (model được huấn luyện bằng 8.4.126); kéo theo torch (bản CPU trên Windows)
+fastapi>=0.110
+uvicorn>=0.29
+opencv-python>=4.9        # có sẵn FFmpeg để đọc RTSP của camera
+numpy>=1.26
+pillow>=10
