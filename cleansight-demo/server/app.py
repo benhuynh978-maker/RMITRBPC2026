@@ -11,7 +11,7 @@ API (JSON; lỗi dạng {"ok": false, "error": "<tiếng Việt>"}):
   GET  /api/pipeline                   các ảnh gần nhất cùng trạng thái TỪNG BƯỚC (kể cả ảnh đang xử lý)
   GET  /api/frames, /api/frames/{id}   lịch sử; chi tiết một ảnh kèm vùng rác trên bản đồ (theo hiệu chỉnh hiện tại)
   GET  /api/frames/{id}/image?kind=original|ai
-  POST /api/test-frame {"kind": "dark"|"not_jpeg"|"too_big"|"no_key"}   gửi một ảnh lỗi qua đúng luồng để thấy bị từ chối
+  POST /api/upload                     ban giám khảo gửi một FILE BẤT KỲ qua đúng 4 bước (X-File-Name, X-As-Device: demo|unknown)
   GET  /api/calibration ; DELETE /api/calibration
   POST /api/calibration/preview        xem trước vùng camera thấy (giả định hoặc ArUco chưa lưu)
   POST /api/calibration/assumed        lưu thông số giả định
@@ -143,7 +143,9 @@ def _frame_public(rec: dict, with_map: bool = True) -> dict:
     if with_map and rec.get("regions_px") is not None:
         cal = store.read_calibration()
         calib, why = geo.calib_for_frame(cal, rec["width"], rec["height"])
-        if calib is None:
+        if rec.get("source") == "upload":
+            out["map"] = {"placed": False, "reason": pipeline.UPLOAD_MAP_NOTE}
+        elif calib is None:
             out["map"] = {"placed": False, "reason": why}
         else:
             regions, dropped_board = rec["regions_px"], []
@@ -185,29 +187,32 @@ async def cam_ingest(request: Request):
                                                    "waste_pct": rec.get("waste_pct"), "level": rec.get("level_label")})
 
 
-def _test_bytes(kind: str) -> tuple:
-    if kind == "dark":
-        img = np.full((720, 1280, 3), 14, np.uint8)
-        cv2.putText(img, "anh thu: qua toi", (60, 380), cv2.FONT_HERSHEY_SIMPLEX, 2, (30, 30, 30), 3)
-        return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes(), True, False
-    if kind == "not_jpeg":
-        return cv2.imencode(".png", np.full((480, 640, 3), 200, np.uint8))[1].tobytes(), True, False
-    if kind == "too_big":
-        small = cv2.imencode(".jpg", np.full((480, 640, 3), 120, np.uint8))[1].tobytes()
-        return small + b"\0" * (pipeline.MAX_BYTES + 200_000 - len(small)), True, True
-    if kind == "no_key":
-        return cv2.imencode(".jpg", np.full((480, 640, 3), 150, np.uint8))[1].tobytes(), False, False
-    raise ApiError(422, "Loại ảnh thử không hợp lệ.")
+MAX_UPLOAD_READ = 64 * 1024 * 1024     # đọc tối đa 64 MB rồi dừng (file lớn hơn 5 MB vẫn bị từ chối ở bước 2 như mọi ảnh)
 
 
-@app.post("/api/test-frame")
-async def test_frame(body: dict = Body(...)):
-    kind = body.get("kind")
-    labels = {"dark": "ảnh quá tối", "not_jpeg": "không phải JPEG", "too_big": "lớn hơn 5 MB", "no_key": "sai khoá thiết bị"}
-    if kind not in labels:
-        raise ApiError(422, "Loại ảnh thử không hợp lệ.")
-    raw, key_ok, big = _test_bytes(kind)
-    rec = await run_in_threadpool(pipeline.process, raw, key_ok=key_ok, source="test", test_kind=labels[kind], too_big=big)
+@app.post("/api/upload")
+async def upload(request: Request):
+    """
+    Ban giám khảo gửi MỘT FILE BẤT KỲ (thân yêu cầu = nguyên bytes của file) qua đúng 4 bước như ảnh camera.
+    Header: X-File-Name (tên file, đã mã hoá URL), X-As-Device: "demo" (trang trình diễn, được máy chủ cấp quyền)
+    hoặc "unknown" (giả làm thiết bị lạ không có khoá -> bị từ chối ở bước 2).
+    """
+    from urllib.parse import unquote
+    name = unquote(request.headers.get("x-file-name", "") or "")[:120] or "không tên"
+    name = "".join(ch for ch in name if ch.isprintable())
+    unknown = request.headers.get("x-as-device", "demo") == "unknown"
+    chunks, total, over = [], 0, False
+    async for c in request.stream():
+        total += len(c)
+        if total > pipeline.MAX_BYTES:
+            over = True
+            if total > MAX_UPLOAD_READ:
+                break
+            continue
+        chunks.append(c)
+    rec = await run_in_threadpool(
+        pipeline.process, b"".join(chunks), key_ok=not unknown, source="upload", file_name=name, too_big=over, total_bytes=total,
+        key_text="thiết bị lạ, không có khoá" if unknown else "trang trình diễn (được máy chủ cấp quyền)")
     return {"ok": True, "id": rec["id"], "status": rec["status"], "reason": rec.get("reason")}
 
 

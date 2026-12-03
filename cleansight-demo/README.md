@@ -14,7 +14,7 @@ Trang web (tiếng Việt) có hai bước:
 - **B · Chạy hệ thống**:
   - 4 ô luồng xử lý sáng lên theo **sự kiện thật** của từng ảnh.
   - **Chế độ từng bước** để giải thích từng bước.
-  - Nút **Gửi ảnh lỗi** để thấy máy chủ từ chối ảnh.
+  - Ô **Ban giám khảo gửi ảnh**: ban giám khảo tự chọn **một file bất kỳ**, file đi nguyên vẹn qua đúng 4 bước như ảnh camera. Máy chủ tự từ chối file sai (không phải JPEG, lớn hơn 5 MB, thiết bị không có khoá), AI loại ảnh quá tối. Ảnh tải lên được AI phân tích nhưng **không đặt lên bản đồ**, vì không biết vị trí chụp.
   - Bản đồ vùng rác có đánh số, khớp số trên ảnh AI.
   - Ảnh gốc và ảnh AI, các chỉ số (mức rác, % rác, số vùng, diện tích m², độ tin cậy, độ sáng, thời gian xử lý).
   - Nhật ký sự kiện và lịch sử ảnh.
@@ -80,7 +80,7 @@ Mật khẩu camera không bao giờ in ra màn hình.
 | `model/best.pt` | Model AI: YOLO26s-seg `try5_round`, 1 lớp Trash (phiên bản 3 trong sổ tay). Xem `model/THONG_TIN_MODEL.md` |
 | `web/` | Trang trình diễn; thư viện bản đồ Leaflet 1.9.4 để cục bộ |
 | `camera_bridge/` | Cầu nối camera IMOU → máy chủ |
-| `tests/test_demo.py` | 50 kiểm tra (hình học, kiểm tra ảnh, 4 bước, hiệu chỉnh, bản đồ nền, model thật) |
+| `tests/test_demo.py` | 55 kiểm tra (hình học, kiểm tra ảnh, file ban giám khảo gửi, 4 bước, hiệu chỉnh, bản đồ nền, model thật) |
 | `KICH_BAN_TRINH_DIEN.md` | Kịch bản trình diễn trước ban giám khảo |
 
 ## Cách tính
@@ -106,12 +106,12 @@ Phần cách tính đọc thẳng từ mã, khớp với sổ tay.
 ## Đã kiểm và chưa kiểm
 
 **Đã kiểm** (Linux, Python 3.13, CPU):
-- `tests/test_demo.py`: 50/50 đạt.
+- `tests/test_demo.py`: 55/55 đạt.
   - Ô 1 m² trên đất đo ra ≈ 1 m².
   - Ô 0,25×0,25 m đo ra ≈ 0,0625 m², vị trí lệch ≤ 2 cm.
-  - Mọi loại ảnh lỗi bị chặn đúng bước.
+  - File ban giám khảo gửi (PNG, PDF, JPEG 17 MB, ảnh tối, thiết bị lạ) bị chặn đúng bước.
   - Model thật chạy được.
-- Trình duyệt thật (Chromium), 43 kiểm tra ở 1366×768 và 1920×1080. Gồm cầu nối `--file` gửi ảnh, hiệu chỉnh ArUco và giả định, 4 ô sáng đủ, chế độ từng bước, 4 loại ảnh lỗi, lịch sử, không lỗi console, không tràn ngang.
+- Trình duyệt thật (Chromium), 56 kiểm tra ở 1366×768 và 1920×1080. Gồm cầu nối `--file` gửi ảnh, hiệu chỉnh ArUco và giả định, 4 ô sáng đủ, chế độ từng bước, gửi file qua ô "Ban giám khảo gửi ảnh", lịch sử, không lỗi console, không tràn ngang.
 
 **Chưa kiểm:**
 - Các script `.ps1` chưa chạy trên Windows.

@@ -102,11 +102,36 @@ r = c.post("/api/cam/ingest", content=jpg(scene(dark=True)), headers=K).json()
 check("ảnh quá tối -> qua bước 2, bị loại ở bước 3, không chạy AI", r["status"] == "too_dark")
 fr = c.get(f"/api/frames/{r['id']}").json()["frame"]
 check("  các bước: 1 ok, 2 ok, 3 fail, 4 bỏ qua", [s["status"] for s in fr["steps"]] == ["ok", "ok", "fail", "skip"], str([s["status"] for s in fr["steps"]]))
-for kind, step in (("dark", 2), ("not_jpeg", 1), ("too_big", 1), ("no_key", 1)):
-    j = c.post("/api/test-frame", json={"kind": kind}).json()
-    f = c.get(f"/api/frames/{j['id']}").json()["frame"]
-    check(f"nút 'Gửi ảnh lỗi' {kind}: bị chặn ở bước {step + 1}, đánh dấu ảnh thử", f["steps"][step]["status"] == "fail" and f["source"] == "test")
-check("loại ảnh thử lạ -> 422", c.post("/api/test-frame", json={"kind": "x"}).status_code == 422)
+
+
+def upload(data: bytes, name: str, unknown: bool = False):
+    from urllib.parse import quote
+    j = c.post("/api/upload", content=data, headers={"X-File-Name": quote(name), "X-As-Device": "unknown" if unknown else "demo"}).json()
+    return j, c.get(f"/api/frames/{j['id']}").json()["frame"]
+
+
+rng = np.random.default_rng(0)
+big = cv2.imencode(".jpg", rng.integers(0, 255, (2600, 3400, 3), dtype=np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 100])[1].tobytes()
+cases = [
+    ("anh_qua_toi.jpg", jpg(scene(board=False, dark=True)), False, 2, "quá tối"),
+    ("hinh.png", cv2.imencode(".png", scene())[1].tobytes(), False, 1, "JPEG"),
+    ("bao_cao.pdf", b"%PDF-1.7\n" + b"x" * 5000, False, 1, "JPEG"),
+    ("anh_rat_lon.jpg", big, False, 1, "5 MB"),
+    ("anh_tot.jpg", good, True, 1, "quyền"),
+]
+check("(file thử 'ảnh rất lớn' thật sự là JPEG > 5 MB)", len(big) > 5 * 1024 * 1024, str(len(big)))
+for name, data, unk, step, why in cases:
+    j, f = upload(data, name, unk)
+    check(f"ban giám khảo gửi '{name}'{' như thiết bị lạ' if unk else ''}: bị chặn ở bước {step + 1}, lý do có '{why}'",
+          f["steps"][step]["status"] == "fail" and why in (f.get("reason") or "") and f["source"] == "upload" and f["file_name"] == name,
+          f"{[x['status'] for x in f['steps']]} {f.get('reason')}")
+j, f = upload(good, "rac_that.jpg")
+check("gửi ảnh JPEG tốt: qua bước 2-3 (lưu, AI phân tích), tên file ghi ở bước 1", f["steps"][1]["status"] == "ok" and f["steps"][2]["status"] == "ok"
+      and any(i["label"] == "Tên file" and i["value"] == "rac_that.jpg" for i in f["steps"][0]["items"]))
+check("  bước 4: KHÔNG đặt lên bản đồ vì không phải ảnh của camera đã hiệu chỉnh", f["steps"][3]["status"] == "wait" and f["map"]["placed"] is False
+      and "camera đã hiệu chỉnh" in f["map"]["reason"])
+check("ảnh tải lên không bị dùng làm ảnh camera để dò bảng", appmod.store.latest_camera_frame()["source"] == "camera")
+check("bộ ảnh lỗi dựng sẵn đã bỏ (/api/test-frame không còn)", c.post("/api/test-frame", json={"kind": "dark"}).status_code in (404, 405))
 
 # ------------------------------------------------------------------------------------------------
 print("3. Bước 3-4 với AI giả (xác định)")

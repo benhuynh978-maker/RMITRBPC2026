@@ -32,8 +32,9 @@ MAX_PIXELS = 24_000_000
 MIN_SIDE_PX = 64
 # Mức rác theo % diện tích ảnh có rác, cùng ngưỡng mức rác của backend hệ thống (medium >= 5 %, high >= 10 %).
 LEVELS = ((10.0, "cao", "Cao"), (5.0, "tb", "Trung bình"), (0.0, "thap", "Thấp"))
+UPLOAD_MAP_NOTE = "Ảnh tải lên không chụp từ camera đã hiệu chỉnh: không biết vị trí chụp nên không đặt lên bản đồ."
 STEP_TITLES = ("Camera gửi ảnh", "Máy chủ kiểm tra & lưu", "AI phân tích", "Cập nhật bản đồ")
-SOURCE_LABEL = {"camera": "Camera IMOU", "test": "Ảnh thử lỗi"}
+SOURCE_LABEL = {"camera": "Camera IMOU", "upload": "Ảnh ban giám khảo tải lên"}
 
 _live: "OrderedDict[str, dict]" = OrderedDict()
 _live_lock = threading.Lock()
@@ -100,11 +101,12 @@ def _skip_rest(rec: dict, frm: int, why: str) -> None:
 
 
 def process(raw: bytes, *, key_ok: bool, source: str = "camera", captured_at: Optional[str] = None,
-            test_kind: Optional[str] = None, too_big: bool = False, total_bytes: Optional[int] = None) -> dict:
+            file_name: Optional[str] = None, too_big: bool = False, total_bytes: Optional[int] = None,
+            key_text: Optional[str] = None) -> dict:
     """Chạy cả 4 bước cho một ảnh. Trả bản ghi cuối cùng (cũng được ghi ra đĩa)."""
     t0 = time.perf_counter()
     rec = {
-        "id": store.new_id(), "source": source, "test_kind": test_kind, "received_at": _now_iso(),
+        "id": store.new_id(), "source": source, "file_name": file_name, "received_at": _now_iso(),
         "captured_at": captured_at, "bytes": total_bytes or len(raw), "status": "processing", "reason": None,
         "has_original": False, "has_ai": False,
         "steps": [{"n": i + 1, "title": t, "status": "waiting", "items": [], "note": None, "started": None, "ended": None}
@@ -112,15 +114,18 @@ def process(raw: bytes, *, key_ok: bool, source: str = "camera", captured_at: Op
     }
     # ---- 1. camera gửi ảnh
     _start(rec, 0)
-    _item(rec, 0, "Nguồn", SOURCE_LABEL.get(source, source) + (f" ({test_kind})" if test_kind else ""))
+    _item(rec, 0, "Nguồn", SOURCE_LABEL.get(source, source))
+    if file_name:
+        _item(rec, 0, "Tên file", file_name)
     nb = rec["bytes"]
     _item(rec, 0, "Dung lượng ảnh", f"{nb / 1024:.0f} KB" if nb < 1024 * 1024 else f"{nb / 1048576:.2f} MB")
-    _item(rec, 0, "Giờ camera chụp", captured_at or "camera không gửi kèm")
+    if source == "camera":
+        _item(rec, 0, "Giờ camera chụp", captured_at or "camera không gửi kèm")
     _item(rec, 0, "Giờ máy chủ nhận", rec["received_at"][11:19])
     _end(rec, 0, "ok")
 
     with _proc_lock:
-        return _process_locked(rec, raw, key_ok, too_big, t0)
+        return _process_locked(rec, raw, key_ok, too_big, t0, key_text)
 
 
 def _reject(rec: dict, reason: str, t0: float) -> dict:
@@ -133,10 +138,10 @@ def _reject(rec: dict, reason: str, t0: float) -> dict:
     return rec
 
 
-def _process_locked(rec: dict, raw: bytes, key_ok: bool, too_big: bool, t0: float) -> dict:
+def _process_locked(rec: dict, raw: bytes, key_ok: bool, too_big: bool, t0: float, key_text: Optional[str] = None) -> dict:
     # ---- 2. máy chủ kiểm tra và lưu
     _start(rec, 1)
-    _item(rec, 1, "Thiết bị có quyền gửi (khoá thiết bị)", "hợp lệ" if key_ok else "sai hoặc thiếu khoá", key_ok)
+    _item(rec, 1, "Thiết bị có quyền gửi (khoá thiết bị)", key_text or ("hợp lệ" if key_ok else "sai hoặc thiếu khoá"), key_ok)
     if not key_ok:
         return _reject(rec, "Thiết bị không có quyền gửi ảnh (sai khoá thiết bị).", t0)
     size_ok = (not too_big) and len(raw) <= MAX_BYTES
@@ -190,7 +195,7 @@ def _process_locked(rec: dict, raw: bytes, key_ok: bool, too_big: bool, t0: floa
         store.save_frame(rec)
         _publish(rec)
         return rec
-    paper = geo.paper_pixels(cal, w, h)
+    paper = geo.paper_pixels(cal, w, h) if rec["source"] == "camera" else None
     if paper is not None:        # chế độ ArUco: bỏ phần tờ bảng (model hay khoanh nhầm tờ bảng thành rác)
         pm_ = np.zeros((h, w), np.uint8)
         cv2.fillPoly(pm_, [np.round(paper).astype(np.int32).reshape(-1, 1, 2)], 1)
@@ -215,7 +220,12 @@ def _process_locked(rec: dict, raw: bytes, key_ok: bool, too_big: bool, t0: floa
     # ---- 4. cập nhật bản đồ
     _start(rec, 3)
     calib, why = geo.calib_for_frame(cal, w, h)
-    if calib is None:
+    if rec["source"] == "upload":     # chỉ ảnh của camera đã hiệu chỉnh mới có vị trí thật trên mặt đất
+        calib, why = None, "ảnh không phải từ camera đã hiệu chỉnh"
+        _item(rec, 3, "Nguồn ảnh", why, False)
+        _end(rec, 3, "wait", UPLOAD_MAP_NOTE)
+        rec["status"] = "ok"
+    elif calib is None:
         _item(rec, 3, "Hiệu chỉnh", why, False)
         _end(rec, 3, "wait", "Ảnh đã phân tích; sẽ hiện trên bản đồ khi hiệu chỉnh xong." if not cal
              else "Ảnh đã phân tích nhưng khác cỡ ảnh lúc hiệu chỉnh: chưa đặt lên bản đồ.")

@@ -39,15 +39,19 @@ Bật **Chế độ từng bước** trước khi ảnh tiếp theo tới. Có t
 | 3 · AI phân tích | "AI kiểm tra ảnh đủ sáng, rồi nhận diện và khoanh vùng rác: số vùng, tỉ lệ rác trong ảnh, **mức rác**, độ tin cậy, thời gian chạy." (Ảnh AI hiện, vùng đỏ có số.) |
 | 4 · Cập nhật bản đồ | "Mỗi vùng được chiếu xuống mặt đất: **vị trí** và **diện tích m²** hiện trên bản đồ. **Số vùng trên ảnh khớp số trên bản đồ**." Bấm một dòng trong bảng vùng để mở chi tiết trên bản đồ. |
 
-### 2. Chứng minh máy chủ thật sự kiểm tra (nút "Gửi ảnh lỗi")
+### 2. Để ban giám khảo tự thử (ô "Ban giám khảo gửi ảnh")
 
-Tắt "Chế độ từng bước". Bấm **Gửi ảnh lỗi ▾** và lần lượt chọn:
-- **Thiết bị sai khoá:** ô 2 đỏ, "không có quyền".
-- **Ảnh lớn hơn 5 MB:** ô 2 đỏ.
-- **Không phải JPEG:** ô 2 đỏ.
-- **Ảnh quá tối:** qua ô 2, ô 3 đỏ, AI không chạy.
+Tắt "Chế độ từng bước". Bấm **Ban giám khảo gửi ảnh ▾**, mời ban giám khảo **tự chọn một file bất kỳ trên laptop** rồi bấm **Gửi file này**. File đi **nguyên vẹn** qua đúng 4 bước như ảnh camera, không có kết quả dựng sẵn.
 
-**Nói:** "Ảnh không hợp lệ bị chặn ngay ở máy chủ, không làm sai bản đồ."
+Gợi ý nên chuẩn bị sẵn vài file trong một thư mục trên laptop để ban giám khảo chọn:
+- một file **PDF hoặc PNG**: máy chủ chặn ở bước 2, "không phải JPEG";
+- một **ảnh rất lớn** (trên 5 MB, ví dụ ảnh gốc từ điện thoại đời mới): chặn ở bước 2;
+- một **ảnh chụp tối** (che ống kính khi chụp): qua bước 2, bị loại ở bước 3;
+- **ảnh rác thật** (ảnh ban giám khảo chụp, chép qua cáp hoặc Zalo): AI khoanh vùng rác. Ô 4 báo **không đặt lên bản đồ**, vì ảnh không chụp từ camera đã hiệu chỉnh nên không biết vị trí.
+
+Tick **"Gửi như thiết bị lạ"** để thấy file bị chặn ở bước 2 vì thiết bị không có khoá.
+
+**Nói:** "File không hợp lệ bị chặn ngay ở máy chủ; ảnh không rõ nguồn gốc vẫn được phân tích nhưng không bị đặt bừa lên bản đồ."
 
 ### 3. Chạy liên tục
 

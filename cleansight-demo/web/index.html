@@ -90,10 +90,15 @@
       <div class="ctrl">
         <label class="sw"><input type="checkbox" id="stepmode"> Chế độ từng bước</label>
         <button id="next" class="pri" disabled>Tiếp ▶</button>
-        <div class="dd"><button id="bad-btn">Gửi ảnh lỗi ▾</button>
-          <div id="bad-menu" class="menu" hidden>
-            <button data-bad="dark">Ảnh quá tối</button><button data-bad="not_jpeg">Không phải JPEG</button>
-            <button data-bad="too_big">Ảnh lớn hơn 5 MB</button><button data-bad="no_key">Thiết bị sai khoá</button>
+        <div class="dd"><button id="up-btn">Ban giám khảo gửi ảnh ▾</button>
+          <div id="up-panel" class="menu uppanel" hidden>
+            <b>Gửi một file bất kỳ</b>
+            <div class="hint">File được gửi <b>nguyên vẹn</b> và đi qua đúng 4 bước như ảnh từ camera. Máy chủ tự kiểm tra: quyền thiết bị, dung lượng ≤ 5 MB, đúng JPEG, độ sáng; rồi AI phân tích.</div>
+            <input type="file" id="up-file" aria-label="Chọn file để gửi">
+            <div id="up-info" class="hint"></div>
+            <label class="sw"><input type="checkbox" id="up-unknown"> Gửi như thiết bị lạ (không có khoá)</label>
+            <button id="up-send" class="pri" disabled>Gửi file này</button>
+            <div class="hint">Ảnh tải lên không chụp từ camera đã hiệu chỉnh nên AI vẫn phân tích nhưng <b>không đặt lên bản đồ</b> (không biết vị trí chụp).</div>
           </div></div>
         <label class="sw"><input type="checkbox" id="follow" checked> Tự hiện ảnh mới nhất</label>
       </div>

@@ -179,7 +179,7 @@
       var note = (!hid && st.note) ? '<div class="note">' + esc(st.note) + '</div>' : '';
       return '<div class="card ' + cls + '"><h4><span class="num">' + st.n + '</span>' + esc(st.title) + '<span class="st">' + stx + '</span></h4>' + items + note + (hid ? '' : '<div class="dur">' + (st.started ? hms(st.started) : '') + (dur(st) ? ' · ' + dur(st) : '') + '</div>') + '</div>';
     }).join('');
-    $('f-which').textContent = 'Ảnh lúc ' + hms(r.received_at) + ' · ' + (r.source === 'camera' ? 'Camera IMOU' : 'Ảnh thử lỗi: ' + (r.test_kind || '')) + (r.total_ms ? ' · tổng ' + fmt(r.total_ms / 1000, 1) + ' s' : '');
+    $('f-which').textContent = 'Ảnh lúc ' + hms(r.received_at) + ' · ' + (r.source === 'camera' ? 'Camera IMOU' : 'Ban giám khảo tải lên: ' + (r.file_name || '')) + (r.total_ms ? ' · tổng ' + fmt(r.total_ms / 1000, 1) + ' s' : '');
     var sm = $('stepmode').checked;
     $('next').disabled = !sm || S.revealed >= 4;
     var n = $('step-note');
@@ -189,7 +189,7 @@
   function logLine(r, i, st) {
     var li = document.createElement('li');
     li.className = st.status === 'ok' ? 'ok' : st.status === 'fail' ? 'fail' : st.status === 'wait' ? 'wait' : '';
-    var who = r.source === 'camera' ? 'Camera' : 'Ảnh thử (' + (r.test_kind || '') + ')';
+    var who = r.source === 'camera' ? 'Camera' : 'Giám khảo (' + (r.file_name || '') + ')';
     li.textContent = '[' + hms(st.ended || st.started) + '] Ảnh ' + hms(r.received_at) + ' · ' + who + ' · Bước ' + (i + 1) + ' ' + st.title + ': ' + (STATUS[st.status] || st.status) + (st.note ? ' — ' + st.note : '');
     var ol = $('log'); ol.insertBefore(li, ol.firstChild);
     while (ol.children.length > 200) ol.removeChild(ol.lastChild);
@@ -215,14 +215,31 @@
   }
   $('stepmode').onchange = function () { S.revealed = 4; renderShown(); };   // bật: ảnh đang xem giữ nguyên, ảnh MỚI tiếp theo bắt đầu từ bước 1
   $('next').onclick = function () { S.revealed = Math.min(4, S.revealed + 1); renderShown(); };
-  $('bad-btn').onclick = function (e) { e.stopPropagation(); $('bad-menu').hidden = !$('bad-menu').hidden; };
-  document.addEventListener('click', function () { $('bad-menu').hidden = true; });
-  Array.prototype.forEach.call(document.querySelectorAll('[data-bad]'), function (b) {
-    b.onclick = function () {
-      $('bad-menu').hidden = true; $('follow').checked = true;
-      api('/api/test-frame', { json: { kind: b.getAttribute('data-bad') } }).then(function (j) { if (!j.ok) toast(j.error, true); else toast('Đã gửi: ' + b.textContent + ' → ' + (j.reason || j.status)); pollPipeline(); });
-    };
-  });
+  // ---- Ban giám khảo gửi file bất kỳ (đi qua đúng 4 bước)
+  function sizeTxt(n) { return n < 1048576 ? fmt(n / 1024, 0) + ' KB' : fmt(n / 1048576, 2) + ' MB'; }
+  $('up-btn').onclick = function (e) { e.stopPropagation(); $('up-panel').hidden = !$('up-panel').hidden; };
+  $('up-panel').onclick = function (e) { e.stopPropagation(); };
+  document.addEventListener('click', function () { $('up-panel').hidden = true; });
+  $('up-file').onchange = function () {
+    var f = this.files[0];
+    $('up-info').textContent = f ? f.name + ' · ' + sizeTxt(f.size) : '';
+    $('up-send').disabled = !f;
+  };
+  $('up-send').onclick = function () {
+    var f = $('up-file').files[0]; if (!f) return;
+    var b = this; b.disabled = true; b.textContent = 'Đang gửi…';
+    $('follow').checked = true;
+    fetch('/api/upload', { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(f.name), 'X-As-Device': $('up-unknown').checked ? 'unknown' : 'demo' } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        b.disabled = false; b.textContent = 'Gửi file này';
+        if (!j.ok) { toast(j.error || 'Gửi không được.', true); return; }
+        $('up-panel').hidden = true; $('up-file').value = ''; $('up-info').textContent = ''; b.disabled = true;
+        toast('Đã gửi "' + f.name + '": ' + (j.reason || 'xử lý xong'), !!j.reason);
+        pollPipeline();
+      })
+      .catch(function () { b.disabled = false; b.textContent = 'Gửi file này'; toast('Không gửi được tới máy chủ.', true); });
+  };
   $('follow').onchange = function () { if (this.checked) { S.seq = -1; pollPipeline(); } };
 
   // ---------------------------------------------------------------- BƯỚC B: kết quả
@@ -300,7 +317,7 @@
     api('/api/frames?limit=30').then(function (j) {
       if (!j.ok) return;
       $('hist').innerHTML = j.frames.map(function (f) {
-        var tag = f.source === 'test' ? '<span class="tag test">thử lỗi</span>' : '';
+        var tag = f.source === 'upload' ? '<span class="tag up">giám khảo</span>' : '';
         var st = f.status === 'ok' ? '<span class="tag ok">' + esc(f.level_label || 'ok') + ' · ' + (f.n_regions || 0) + ' vùng</span>' : '<span class="tag fail">' + (f.status === 'too_dark' ? 'quá tối' : 'bị từ chối') + '</span>';
         var pic = f.has_original ? '<img alt="" loading="lazy" src="' + img(f.id, f.has_ai ? 'ai' : 'original') + '">' : '<div class="noimg">' + esc(f.reason || '') + '</div>';
         return '<div class="hitem" data-id="' + f.id + '">' + pic + '<div>' + hms(f.received_at) + ' ' + tag + '</div>' + st + '</div>';

@@ -97,7 +97,7 @@ def list_frames(limit: int = 30) -> List[dict]:
 
 
 def latest_camera_frame(ok_only: bool = True) -> Optional[dict]:
-    """Ảnh mới nhất do camera gửi (không tính ảnh thử lỗi) đã qua bước máy chủ (có ảnh gốc)."""
+    """Ảnh mới nhất do CAMERA gửi (không tính ảnh ban giám khảo tải lên) đã qua bước máy chủ (có ảnh gốc)."""
     for f in list_frames(200):
         if f.get("source") == "camera" and f.get("has_original") and (not ok_only or f.get("status") != "rejected"):
             return f
